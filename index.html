@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>exact-agent · OAuth callback</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 640px; margin: 8vh auto; padding: 0 20px; }
+    h1 { font-size: 1.25rem; }
+    .box { border: 1px solid #8884; border-radius: 10px; padding: 16px; margin: 16px 0; }
+    code, .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .code { display: block; background: #8881; padding: 12px; border-radius: 8px; word-break: break-all; }
+    button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid #8886; cursor: pointer; background: #2563eb; color: #fff; }
+    button.secondary { background: transparent; color: inherit; }
+    .muted { opacity: .7; font-size: .9rem; }
+    .ok { color: #16a34a; } .bad { color: #dc2626; }
+    label { font-size: .85rem; opacity: .8; }
+    select { font: inherit; padding: 6px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <h1>exact-agent — authorization callback</h1>
+  <p class="muted">This page runs entirely in your browser. Nothing is sent anywhere; it just reads
+  the <code>code</code> Exact put in the URL so you can copy it.</p>
+
+  <div id="result"></div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    const error = params.get("error");
+    const root = document.getElementById("result");
+
+    function el(html) { const d = document.createElement("div"); d.innerHTML = html; return d.firstElementChild; }
+
+    if (error) {
+      root.appendChild(el(`<div class="box"><p class="bad"><b>Exact returned an error:</b> ${error}</p>
+        <p class="muted">${params.get("error_description") || ""}</p>
+        <p>Re-run <code>exact-agent auth-url</code> and try again.</p></div>`));
+    } else if (!code) {
+      root.appendChild(el(`<div class="box"><p>No <code>code</code> in the URL yet.</p>
+        <p class="muted">You reach this page by approving access in the Exact authorization screen.
+        Start with <code>exact-agent auth-url --profile bv</code>.</p></div>`));
+    } else {
+      const wrap = el(`<div class="box">
+        <p class="ok"><b>✓ Got your authorization code.</b></p>
+        <span class="code" id="code"></span>
+        <p><button id="copyCode">Copy code</button></p>
+        <hr style="border:none;border-top:1px solid #8883;margin:16px 0" />
+        <p><label>Which administration did you just authorize?</label><br>
+          <select id="profile"><option value="bv">bv (company / B.V.)</option>
+          <option value="zzp">zzp (wife / sole trader)</option></select></p>
+        <p class="muted">Run this in the project folder:</p>
+        <span class="code" id="cmd"></span>
+        <p><button class="secondary" id="copyCmd">Copy command</button></p>
+        <p class="muted">Codes are single-use and expire fast — run it soon.</p>
+      </div>`);
+      root.appendChild(wrap);
+      document.getElementById("code").textContent = code;
+      const renderCmd = () => {
+        const prof = document.getElementById("profile").value;
+        document.getElementById("cmd").textContent =
+          `exact-agent connect --profile ${prof} --code '${code}'`;
+      };
+      renderCmd();
+      document.getElementById("profile").addEventListener("change", renderCmd);
+      const copy = (text, btn, ok) => navigator.clipboard.writeText(text)
+        .then(() => { const t = btn.textContent; btn.textContent = ok; setTimeout(() => btn.textContent = t, 1200); });
+      document.getElementById("copyCode").addEventListener("click", e => copy(code, e.target, "Copied!"));
+      document.getElementById("copyCmd").addEventListener("click", e =>
+        copy(document.getElementById("cmd").textContent, e.target, "Copied!"));
+    }
+  </script>
+</body>
+</html>
